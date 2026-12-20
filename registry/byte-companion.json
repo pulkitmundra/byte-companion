@@ -1,0 +1,55 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "byte-companion",
+  "type": "registry:component",
+  "title": "Byte Companion",
+  "description": "Physics-driven interactive SVG mascot companion with ledge climbing, tricks, Web Audio SFX, guided tours, and data-attribute block messages.",
+  "dependencies": ["lucide-react"],
+  "files": [
+    {
+      "path": "src/ByteCompanion.tsx",
+      "type": "registry:component",
+      "target": "components/byte-companion/ByteCompanion.tsx"
+    },
+    {
+      "path": "src/types.ts",
+      "type": "registry:lib",
+      "target": "components/byte-companion/types.ts"
+    },
+    {
+      "path": "src/defaults.ts",
+      "type": "registry:lib",
+      "target": "components/byte-companion/defaults.ts"
+    },
+    {
+      "path": "src/contextMatcher.ts",
+      "type": "registry:lib",
+      "target": "components/byte-companion/contextMatcher.ts"
+    },
+    {
+      "path": "src/events.ts",
+      "type": "registry:lib",
+      "target": "components/byte-companion/events.ts"
+    },
+    {
+      "path": "src/sound.ts",
+      "type": "registry:lib",
+      "target": "components/byte-companion/sound.ts"
+    },
+    {
+      "path": "src/conveyor.ts",
+      "type": "registry:lib",
+      "target": "components/byte-companion/conveyor.ts"
+    },
+    {
+      "path": "src/utils.ts",
+      "type": "registry:lib",
+      "target": "components/byte-companion/utils.ts"
+    },
+    {
+      "path": "src/styles.css",
+      "type": "registry:style",
+      "target": "components/byte-companion/styles.css"
+    }
+  ]
+}

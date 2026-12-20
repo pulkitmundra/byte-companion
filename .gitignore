@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.tgz
+.DS_Store
+*.log
+examples/minimal-vite/node_modules/
+examples/minimal-vite/dist/

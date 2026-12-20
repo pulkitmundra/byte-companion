@@ -1,0 +1,90 @@
+{
+  "name": "byte-companion",
+  "version": "1.0.0",
+  "description": "Playful, physics-driven interactive SVG mascot companion for React and Next.js websites with ledge climbing, tricks, Web Audio SFX, guided tours, and data-attribute block messages.",
+  "license": "MIT",
+  "author": "Pulkit Mundra <https://pulkitmundra.com>",
+  "homepage": "https://pulkitmundra.com/projects/byte-companion",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pulkitmundra/byte-companion.git"
+  },
+  "bugs": {
+    "url": "https://github.com/pulkitmundra/byte-companion/issues"
+  },
+  "funding": [
+    {
+      "type": "github",
+      "url": "https://github.com/sponsors/pulkitmundra"
+    },
+    {
+      "type": "buymeacoffee",
+      "url": "https://buymeacoffee.com/pulkitmundra"
+    }
+  ],
+  "keywords": [
+    "react",
+    "nextjs",
+    "mascot",
+    "companion",
+    "svg",
+    "animation",
+    "portfolio",
+    "interactive",
+    "web-audio",
+    "shadcn"
+  ],
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./sound": {
+      "types": "./dist/sound.d.ts",
+      "import": "./dist/sound.js",
+      "require": "./dist/sound.cjs"
+    },
+    "./styles.css": "./dist/styles.css"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": [
+    "./dist/styles.css"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup && cp src/styles.css dist/styles.css && node -e \"const fs=require('fs');for(const f of['dist/index.js','dist/index.cjs','dist/sound.js','dist/sound.cjs']){const c=fs.readFileSync(f,'utf8');if(!c.startsWith('\\\"use client\\\";'))fs.writeFileSync(f,'\\\"use client\\\";\\n'+c);}\"",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "prepublishOnly": "npm run typecheck && npm run build && npm test"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-dom": ">=18"
+  },
+  "dependencies": {
+    "lucide-react": ">=0.400.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "tsup": "^8.5.0",
+    "typescript": "^5.8.0"
+  }
+}
