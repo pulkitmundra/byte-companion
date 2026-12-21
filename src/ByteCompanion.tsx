@@ -139,8 +139,19 @@ function getSafeBounds(vh: number, isMobile: boolean) {
 }
 
 // Where Byte naps: right on top of the bottom-left dock (round 40px button on phones)
-function getSleepPerch(vw: number, vh: number) {
-  return vw < 640 ? { x: 36, y: vh - 56 } : { x: 56, y: vh - 52 };
+function getSleepPerch(
+  vw: number,
+  vh: number,
+  compact = true,
+  dockPosition: "bottom-left" | "bottom-right" = "bottom-left"
+) {
+  const isMobile = vw < 640;
+  const xOffset = compact ? (isMobile ? 36 : 40) : isMobile ? 36 : 56;
+  const yOffset = compact ? (isMobile ? 56 : 60) : isMobile ? 56 : 52;
+  return {
+    x: dockPosition === "bottom-right" ? vw - xOffset : xOffset,
+    y: vh - yOffset,
+  };
 }
 
 function pickBestPlatform(
@@ -221,6 +232,7 @@ export function ByteCompanion(props: ByteCompanionProps) {
     eventNames: eventNameOverrides,
     storageKeys: storageKeyOverrides,
     dockPosition = "bottom-left",
+    dockMode = "compact",
     showAttribution = true,
     attributionUrl = DEFAULT_ATTRIBUTION_URL,
     defaultMuted = false,
@@ -325,6 +337,8 @@ export function ByteCompanion(props: ByteCompanionProps) {
     defaultMuted,
     skipOnBots,
     hasConveyor,
+    dockPosition,
+    dockMode,
     onMounted,
     onVisibilityChange,
     onTourActiveChange,
@@ -351,6 +365,8 @@ export function ByteCompanion(props: ByteCompanionProps) {
     defaultMuted,
     skipOnBots,
     hasConveyor,
+    dockPosition,
+    dockMode,
     onMounted,
     onVisibilityChange,
     onTourActiveChange,
@@ -385,12 +401,16 @@ export function ByteCompanion(props: ByteCompanionProps) {
   const [guideOpen, setGuideOpen] = useState(false);
   const [showPitch, setShowPitch] = useState(false);
   const [tourStep, setTourStep] = useState<number | null>(null);
-  const [compactDock, setCompactDock] = useState(
-    () =>
+  const [compactDock, setCompactDock] = useState(() => {
+    if (dockMode === "compact") return true;
+    if (dockMode === "expanded") return false;
+    return (
       typeof window !== "undefined" &&
       window.matchMedia("(max-width: 639px)").matches
-  );
+    );
+  });
   const [dockExpanded, setDockExpanded] = useState(false);
+  const compactTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [soundMuted, setSoundMuted] = useState(false);
 
   const toggleByteSound = useCallback(() => {
@@ -897,7 +917,10 @@ export function ByteCompanion(props: ByteCompanionProps) {
         s.skidVx = 0;
         const vh = typeof window !== "undefined" ? window.innerHeight : 800;
         const vw = typeof window !== "undefined" ? window.innerWidth : 1200;
-        const perch = getSleepPerch(vw, vh);
+        const p = propsRef.current;
+        const isCompact =
+          p.dockMode === "compact" || (p.dockMode === "auto" && vw < 640);
+        const perch = getSleepPerch(vw, vh, isCompact, p.dockPosition);
         s.x = perch.x;
         s.y = perch.y;
         s.ledgeY = perch.y;
@@ -1160,7 +1183,11 @@ export function ByteCompanion(props: ByteCompanionProps) {
     s.tiltDeg = 0;
     s.jetPuffs = [];
     // Rest peacefully right on top of the bottom-left control pill, completely still
-    const perch = getSleepPerch(window.innerWidth, vh);
+    const vw = window.innerWidth;
+    const p = propsRef.current;
+    const isCompact =
+      p.dockMode === "compact" || (p.dockMode === "auto" && vw < 640);
+    const perch = getSleepPerch(vw, vh, isCompact, p.dockPosition);
     s.x = perch.x;
     s.y = perch.y;
     s.ledgeY = perch.y;
@@ -1489,13 +1516,31 @@ export function ByteCompanion(props: ByteCompanionProps) {
     };
   }, [guideOpen, closeGuide]);
 
-  // Compact single-button dock on phones so the pill never covers Hero CTAs
+  // Sync compact circular dock mode with dockMode prop
   useEffect(() => {
+    if (dockMode === "compact") {
+      setCompactDock(true);
+      return;
+    }
+    if (dockMode === "expanded") {
+      setCompactDock(false);
+      setDockExpanded(false);
+      return;
+    }
     const mq = window.matchMedia("(max-width: 639px)");
     const sync = () => setCompactDock(mq.matches);
     sync();
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
+  }, [dockMode]);
+
+  const collapseDock = useCallback((restoreFocus = false) => {
+    setDockExpanded(false);
+    if (restoreFocus) {
+      requestAnimationFrame(() => {
+        compactTriggerRef.current?.focus();
+      });
+    }
   }, []);
 
   useEffect(() => {
@@ -1512,12 +1557,20 @@ export function ByteCompanion(props: ByteCompanionProps) {
       }
       setDockExpanded(false);
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        collapseDock(true);
+      }
+    };
     window.addEventListener("pointerdown", onOutsidePointer);
+    window.addEventListener("keydown", onKey);
     return () => {
       window.clearTimeout(collapseTimer);
       window.removeEventListener("pointerdown", onOutsidePointer);
+      window.removeEventListener("keydown", onKey);
     };
-  }, [compactDock, dockExpanded, guideOpen]);
+  }, [compactDock, dockExpanded, guideOpen, collapseDock]);
 
   const startTour = useCallback(() => {
     const p = propsRef.current;
@@ -7586,10 +7639,12 @@ export function ByteCompanion(props: ByteCompanionProps) {
       >
         {compactDock && !dockExpanded && !guideOpen ? (
           <button
+            ref={compactTriggerRef}
             type="button"
             onClick={() => setDockExpanded(true)}
             className="bc-dock-btn bc-dock-btn-compact-trigger"
             aria-label={`Open ${name} controls`}
+            title={`Open ${name} controls`}
             aria-expanded={false}
           >
             {!enabled ? (
@@ -7639,6 +7694,23 @@ export function ByteCompanion(props: ByteCompanionProps) {
               >
                 <EyeOff className="bc-ic-14" aria-hidden="true" />
               </button>
+              {compactDock ? (
+                <>
+                  <span className="bc-dock-divider" aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeGuide(false);
+                      collapseDock(true);
+                    }}
+                    className="bc-icon-btn"
+                    aria-label={`Collapse ${name} controls`}
+                    title={`Collapse ${name} controls`}
+                  >
+                    <X className="bc-ic-14" aria-hidden="true" />
+                  </button>
+                </>
+              ) : null}
             </>
           ) : (
             <>
@@ -7715,34 +7787,77 @@ export function ByteCompanion(props: ByteCompanionProps) {
               >
                 <EyeOff className="bc-ic-14" aria-hidden="true" />
               </button>
+              {compactDock ? (
+                <>
+                  <span className="bc-dock-divider" aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeGuide(false);
+                      collapseDock(true);
+                    }}
+                    className="bc-icon-btn"
+                    aria-label={`Collapse ${name} controls`}
+                    title={`Collapse ${name} controls`}
+                  >
+                    <X className="bc-ic-14" aria-hidden="true" />
+                  </button>
+                </>
+              ) : null}
             </>
           )
         ) : (
-          <button
-            type="button"
-            onClick={() => {
-              persistByteHidden(false, propsRef.current.resolvedStorage.hidden);
-              if (typeof window !== "undefined") {
-                refreshCardCache();
-                const s = simRef.current;
-                if (!s.currentEl) {
-                  const perch = getSleepPerch(window.innerWidth, window.innerHeight);
-                  s.x = perch.x;
-                  s.y = perch.y;
-                  s.ledgeY = perch.y;
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                persistByteHidden(false, propsRef.current.resolvedStorage.hidden);
+                if (typeof window !== "undefined") {
+                  refreshCardCache();
+                  const s = simRef.current;
+                  if (!s.currentEl) {
+                    const vw = window.innerWidth;
+                    const p = propsRef.current;
+                    const isCompact =
+                      p.dockMode === "compact" || (p.dockMode === "auto" && vw < 640);
+                    const perch = getSleepPerch(
+                      vw,
+                      window.innerHeight,
+                      isCompact,
+                      p.dockPosition
+                    );
+                    s.x = perch.x;
+                    s.y = perch.y;
+                    s.ledgeY = perch.y;
+                  }
+                  notifyMounted();
                 }
-                notifyMounted();
-              }
-              pendingWakeRef.current = true;
-              setEnabled(true);
-            }}
-            className="bc-dock-btn"
-            aria-label={`Wake ${name} companion`}
-            title={`Wake up ${name} companion`}
-          >
-            <Play className="bc-ic-12 bc-ic-accent" aria-hidden="true" />
-            <span>Wake {name}</span>
-          </button>
+                pendingWakeRef.current = true;
+                setDockExpanded(false);
+                setEnabled(true);
+              }}
+              className="bc-dock-btn"
+              aria-label={`Wake ${name} companion`}
+              title={`Wake up ${name} companion`}
+            >
+              <Play className="bc-ic-12 bc-ic-accent" aria-hidden="true" />
+              <span>Wake {name}</span>
+            </button>
+            {compactDock ? (
+              <>
+                <span className="bc-dock-divider" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={() => collapseDock(true)}
+                  className="bc-icon-btn"
+                  aria-label={`Collapse ${name} controls`}
+                  title={`Collapse ${name} controls`}
+                >
+                  <X className="bc-ic-14" aria-hidden="true" />
+                </button>
+              </>
+            ) : null}
+          </>
         )}
       </div>
     </div>

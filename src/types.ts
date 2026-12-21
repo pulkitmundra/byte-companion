@@ -304,6 +304,8 @@ export interface ByteCompanionProps {
   storageKeys?: Partial<ByteStorageKeys>;
   /** Dock corner placement (default: "bottom-left") */
   dockPosition?: "bottom-left" | "bottom-right";
+  /** Dock display mode: "compact" starts as a 40x40 circle and expands on click (default), "auto" uses compact only on <640px, "expanded" always shows the full pill */
+  dockMode?: "compact" | "auto" | "expanded";
   /** Show subtle "Byte by Pulkit Mundra" link inside opened Ask popover (default: true) */
   showAttribution?: boolean;
   /** Attribution URL (default: "https://pulkitmundra.com/projects/byte-companion") */

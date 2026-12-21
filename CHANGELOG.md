@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 - 2026-12-21
+
+### Changed
+- Default dock mode is now `"compact"` on both desktop and mobile: Byte renders a `40x40` circular button that expands into the full control pill on click and collapses via the `X` button, `Escape`, outside click, Sleep/Hide, or after `6s` of inactivity.
+- Added `dockMode?: "compact" | "auto" | "expanded"` prop to opt into mobile-only (`"auto"`) or always-expanded (`"expanded"`) pill layouts.
+- Updated sleep perch positioning to align above the compact circular dock in either `bottom-left` or `bottom-right` corner.
+- Added `assets/demo.gif` and `assets/demo.mp4` preview media to `README.md` (excluded from npm tarball).
+
 ## 1.0.0 - 2026-12-20
 
 ### Added

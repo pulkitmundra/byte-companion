@@ -1,6 +1,6 @@
 {
   "name": "byte-companion",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Playful, physics-driven interactive SVG mascot companion for React and Next.js websites with ledge climbing, tricks, Web Audio SFX, guided tours, and data-attribute block messages.",
   "license": "MIT",
   "author": "Pulkit Mundra <https://pulkitmundra.com>",

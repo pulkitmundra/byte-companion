@@ -207,6 +207,7 @@ When you omit both `tour` and `guide`, the `Ask` button automatically hides (and
 | `eventNames` | `Partial<ByteEventNames>` | `DEFAULT_EVENT_NAMES` | Custom window event names (`byte-companion:*` by default). |
 | `storageKeys` | `Partial<ByteStorageKeys>` | `DEFAULT_STORAGE_KEYS` | Custom `localStorage` / `sessionStorage` keys. |
 | `dockPosition` | `"bottom-left" \| "bottom-right"` | `"bottom-left"` | Corner placement for the dock pill, popover, and tour HUD. |
+| `dockMode` | `"compact" \| "auto" \| "expanded"` | `"compact"` | `"compact"` starts as a `40x40` circle on desktop and mobile (expands on click, collapses on close/Escape/outside click/`6s` idle). `"auto"` compacts only on `<640px`. `"expanded"` keeps the full pill visible. |
 | `showAttribution` | `boolean` | `true` | Shows subtle `Byte by Pulkit Mundra` link inside opened `Ask` popover only. |
 | `attributionUrl` | `string` | `DEFAULT_ATTRIBUTION_URL` | Target URL for the attribution link. |
 | `defaultMuted` | `boolean` | `false` | Initial SFX mute state when nothing is stored yet. |
