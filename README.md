@@ -10,6 +10,10 @@ Byte walks across your cards and sections, rides scrolling conveyor belts, uses 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/pulkitmundra)
 [![GitHub Sponsors](https://img.shields.io/badge/Sponsor-%E2%9D%A4-ea4aaa?logo=github-sponsors&logoColor=white)](https://github.com/sponsors/pulkitmundra)
 
+[![byte-companion demo on pulkitmundra.com](https://raw.githubusercontent.com/pulkitmundra/byte-companion/master/assets/demo.gif)](https://raw.githubusercontent.com/pulkitmundra/byte-companion/master/assets/demo.mp4)
+
+*Click the preview for the smooth [1280x720 24 fps MP4](https://raw.githubusercontent.com/pulkitmundra/byte-companion/master/assets/demo.mp4), or try Byte live on [pulkitmundra.com/projects/byte-companion](https://pulkitmundra.com/projects/byte-companion).*
+
 ## Features
 
 - **Zero Next.js dependency:** Works in React 18/19, Next.js App Router, Vite, Remix, and Astro.
