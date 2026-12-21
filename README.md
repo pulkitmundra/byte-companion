@@ -208,6 +208,10 @@ When you omit both `tour` and `guide`, the `Ask` button automatically hides (and
 | `storageKeys` | `Partial<ByteStorageKeys>` | `DEFAULT_STORAGE_KEYS` | Custom `localStorage` / `sessionStorage` keys. |
 | `dockPosition` | `"bottom-left" \| "bottom-right"` | `"bottom-left"` | Corner placement for the dock pill, popover, and tour HUD. |
 | `dockMode` | `"compact" \| "auto" \| "expanded"` | `"compact"` | `"compact"` starts as a `40x40` circle on desktop and mobile (expands on click, collapses on close/Escape/outside click/`6s` idle). `"auto"` compacts only on `<640px`. `"expanded"` keeps the full pill visible. |
+| `autoDetectLedges` | `boolean` | `true` | Falls back to semantic tags (`article`, `figure`, `dl`, `pre`, `blockquote`, `[role='region']`) and a bounded visual-card scan when explicit selectors find fewer than 2 non-`footer` ledges. |
+| `theme` | `"auto" \| "light" \| "dark"` | `"auto"` | Overrides OS `prefers-color-scheme` and ancestor theme classes for Byte's dock, popover, and bubbles. |
+| `dockOffsetBottom` | `number \| { mobile?: number; desktop?: number }` | `{ mobile: 16, desktop: 20 }` | Bottom clearance (in px) applied to the dock, `Ask` popover, tour HUD, and sleep perch (useful above mobile sticky CTAs or cookie bars). |
+| `portal` | `boolean` | `false` | Renders Byte into `document.body` via `createPortal` to escape ancestor `transform` or stacking-context traps. |
 | `showAttribution` | `boolean` | `true` | Shows subtle `Byte by Pulkit Mundra` link inside opened `Ask` popover only. |
 | `attributionUrl` | `string` | `DEFAULT_ATTRIBUTION_URL` | Target URL for the attribution link. |
 | `defaultMuted` | `boolean` | `false` | Initial SFX mute state when nothing is stored yet. |
@@ -220,7 +224,9 @@ When you omit both `tour` and `guide`, the `Ask` button automatically hides (and
 ### Default Selectors & Exclusions
 
 - **`DEFAULT_PLATFORM_SELECTOR`:** `[data-byte-ledge], [data-byte-say], [data-byte-context], .surface-card, footer`
-- **`DEFAULT_EXCLUDE_SELECTOR`:** `header, [role='dialog'], [data-no-byte]` (plus `input`, `textarea`, `select`, `label`, plain `a` without `.surface-card`, and plain `button` without `[role="tab"].surface-card`, `[data-byte-ledge]`, `[data-byte-say]`, or `[data-byte-context]`).
+- **`DEFAULT_SEMANTIC_PLATFORM_SELECTOR`:** `article, figure, fieldset, dl, pre, blockquote, [role='region']` (used when `autoDetectLedges` falls back to Tier 2)
+- **`DEFAULT_EXCLUDE_SELECTOR`:** `header, [role='dialog'], [data-no-byte]` (plus `input`, `textarea`, `select`, `label`, plain `a` without card attributes/size, plain `button`, fixed/sticky overlays for auto-detected ledges, and `video`/`audio`/`canvas`/`[contenteditable='true']` for double-click summon).
+- **Known limitations:** Standard `document.querySelectorAll` discovery does not pierce Shadow DOM roots or cross-origin `<iframe>` documents.
 
 ## Theming via CSS Variables
 

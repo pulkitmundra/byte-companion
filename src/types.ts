@@ -306,6 +306,14 @@ export interface ByteCompanionProps {
   dockPosition?: "bottom-left" | "bottom-right";
   /** Dock display mode: "compact" starts as a 40x40 circle and expands on click (default), "auto" uses compact only on <640px, "expanded" always shows the full pill */
   dockMode?: "compact" | "auto" | "expanded";
+  /** Automatically fall back to semantic tags and visible card heuristics when explicit ledges are absent (default: true) */
+  autoDetectLedges?: boolean;
+  /** Theme override for the dock, popovers, and bubbles when host OS color scheme differs from site design (default: "auto") */
+  theme?: "auto" | "light" | "dark";
+  /** Extra bottom clearance (in px) for the dock, popover, tour HUD, and sleep perch */
+  dockOffsetBottom?: number | { mobile?: number; desktop?: number };
+  /** Portal Byte's stage and dock into document.body to escape ancestor transform/stacking traps (default: false) */
+  portal?: boolean;
   /** Show subtle "Byte by Pulkit Mundra" link inside opened Ask popover (default: true) */
   showAttribution?: boolean;
   /** Attribution URL (default: "https://pulkitmundra.com/projects/byte-companion") */

@@ -60,7 +60,8 @@
 }
 
 .dark,
-[data-theme="dark"] {
+[data-theme="dark"],
+[data-bc-theme="dark"] {
   --bc-bg: #09090b;
   --bc-bg-soft: rgba(9, 9, 11, 0.94);
   --bc-bg-dock: rgba(9, 9, 11, 0.86);
@@ -83,6 +84,31 @@
   --bc-rose: #f43f5e;
   --bc-shadow-color: rgba(0, 0, 0, 0.74);
   --bc-dust-color: rgba(244, 244, 245, 0.35);
+}
+
+[data-bc-theme="light"] {
+  --bc-bg: #ffffff;
+  --bc-bg-soft: rgba(255, 255, 255, 0.94);
+  --bc-bg-dock: rgba(255, 255, 255, 0.88);
+  --bc-fg: #18181b;
+  --bc-fg-muted: rgba(24, 24, 27, 0.65);
+  --bc-fg-subtle: rgba(24, 24, 27, 0.45);
+  --bc-fg-soft: rgba(24, 24, 27, 0.82);
+  --bc-border: rgba(24, 24, 27, 0.14);
+  --bc-border-soft: rgba(24, 24, 27, 0.1);
+  --bc-surface: rgba(24, 24, 27, 0.03);
+  --bc-surface-hover: rgba(24, 24, 27, 0.08);
+  --bc-accent: #4f46e5;
+  --bc-accent-hover: #4338ca;
+  --bc-accent-soft: rgba(99, 102, 241, 0.1);
+  --bc-accent-soft-hover: rgba(99, 102, 241, 0.16);
+  --bc-accent-border: rgba(99, 102, 241, 0.42);
+  --bc-accent-text: #4338ca;
+  --bc-emerald: #059669;
+  --bc-sky: #0284c7;
+  --bc-rose: #e11d48;
+  --bc-shadow-color: rgba(0, 0, 0, 0.48);
+  --bc-dust-color: rgba(24, 24, 27, 0.35);
 }
 
 @keyframes bc-bounce {
@@ -323,7 +349,7 @@
 
 .bc-popover {
   position: fixed;
-  bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--bc-dock-bottom, 1rem) + 3.5rem + env(safe-area-inset-bottom, 0px));
   z-index: var(--bc-z-index);
   width: min(320px, calc(100vw - 2rem));
   border-radius: 16px;
@@ -356,6 +382,7 @@
     right: 20px;
   }
   .bc-popover {
+    bottom: calc(var(--bc-dock-bottom-desktop, 1.25rem) + 3.25rem + env(safe-area-inset-bottom, 0px));
     width: min(320px, calc(100vw - 2.5rem));
   }
 }
@@ -533,7 +560,7 @@
 
 .bc-tour-hud {
   position: fixed;
-  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--bc-dock-bottom, 1rem) + env(safe-area-inset-bottom, 0px));
   z-index: var(--bc-z-index);
   display: flex;
   max-width: calc(100vw - 2rem);
@@ -568,7 +595,7 @@
 
 @media (min-width: 640px) {
   .bc-tour-hud {
-    bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--bc-dock-bottom-desktop, 1.25rem) + env(safe-area-inset-bottom, 0px));
   }
   .bc-tour-dots {
     display: flex;
@@ -641,7 +668,7 @@
 
 .bc-dock {
   position: fixed;
-  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--bc-dock-bottom, 1rem) + env(safe-area-inset-bottom, 0px));
   z-index: var(--bc-z-index);
   display: flex;
   align-items: center;
@@ -679,7 +706,7 @@
 
 @media (min-width: 640px) {
   .bc-dock {
-    bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--bc-dock-bottom-desktop, 1.25rem) + env(safe-area-inset-bottom, 0px));
   }
 }
 

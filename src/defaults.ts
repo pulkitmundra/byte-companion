@@ -3,6 +3,9 @@ import type { ByteContextRule, ByteSystemMessages } from "./types";
 export const DEFAULT_PLATFORM_SELECTOR =
   "[data-byte-ledge], [data-byte-say], [data-byte-context], .surface-card, footer";
 
+export const DEFAULT_SEMANTIC_PLATFORM_SELECTOR =
+  "article, figure, fieldset, dl, pre, blockquote, [role='region']";
+
 export const DEFAULT_EXCLUDE_SELECTOR = "header, [role='dialog'], [data-no-byte]";
 
 export const DEFAULT_ATTRIBUTION_URL =

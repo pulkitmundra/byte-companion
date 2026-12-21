@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useMemo, useRef, useState, useCallback } from "react";
+import { createPortal } from "react-dom";
 import {
   Sparkles,
   EyeOff,
@@ -30,10 +31,15 @@ import {
   DEFAULT_CONTEXT_RULES,
   DEFAULT_EXCLUDE_SELECTOR,
   DEFAULT_FALLBACK_RULE,
+  DEFAULT_SEMANTIC_PLATFORM_SELECTOR,
   mergeSystemMessages,
 } from "./defaults";
 import {
   buildEffectivePlatformSelector,
+  hasCardVisualStyle,
+  isElementClippedOrHidden,
+  isExplicitLedge,
+  isLikelyFixedOrSticky,
   isValidLedgeElement,
   resolvePlatformContext,
 } from "./contextMatcher";
@@ -138,16 +144,44 @@ function getSafeBounds(vh: number, isMobile: boolean) {
   return { minSafeTopY, maxSafeBottomY };
 }
 
-// Where Byte naps: right on top of the bottom-left dock (round 40px button on phones)
+function resolveDockBottomOffsets(
+  offset?: ByteCompanionProps["dockOffsetBottom"]
+): { mobile: number; desktop: number } {
+  if (typeof offset === "number" && Number.isFinite(offset)) {
+    const px = Math.max(0, offset);
+    return { mobile: px, desktop: px };
+  }
+  const obj = typeof offset === "object" && offset !== null ? offset : null;
+  return {
+    mobile:
+      obj && typeof obj.mobile === "number" && Number.isFinite(obj.mobile)
+        ? Math.max(0, obj.mobile)
+        : 16,
+    desktop:
+      obj && typeof obj.desktop === "number" && Number.isFinite(obj.desktop)
+        ? Math.max(0, obj.desktop)
+        : 20,
+  };
+}
+
+// Where Byte naps: right on top of the dock button/pill
 function getSleepPerch(
   vw: number,
   vh: number,
   compact = true,
-  dockPosition: "bottom-left" | "bottom-right" = "bottom-left"
+  dockPosition: "bottom-left" | "bottom-right" = "bottom-left",
+  dockBottomPx?: number
 ) {
   const isMobile = vw < 640;
   const xOffset = compact ? (isMobile ? 36 : 40) : isMobile ? 36 : 56;
-  const yOffset = compact ? (isMobile ? 56 : 60) : isMobile ? 56 : 52;
+  const bottom =
+    typeof dockBottomPx === "number" && Number.isFinite(dockBottomPx)
+      ? dockBottomPx
+      : isMobile
+        ? 16
+        : 20;
+  const dockHeight = compact ? 40 : isMobile ? 40 : 32;
+  const yOffset = bottom + dockHeight;
   return {
     x: dockPosition === "bottom-right" ? vw - xOffset : xOffset,
     y: vh - yOffset,
@@ -233,6 +267,10 @@ export function ByteCompanion(props: ByteCompanionProps) {
     storageKeys: storageKeyOverrides,
     dockPosition = "bottom-left",
     dockMode = "compact",
+    autoDetectLedges = true,
+    theme = "auto",
+    dockOffsetBottom,
+    portal = false,
     showAttribution = true,
     attributionUrl = DEFAULT_ATTRIBUTION_URL,
     defaultMuted = false,
@@ -339,6 +377,8 @@ export function ByteCompanion(props: ByteCompanionProps) {
     hasConveyor,
     dockPosition,
     dockMode,
+    autoDetectLedges,
+    dockBottomOffsets: resolveDockBottomOffsets(dockOffsetBottom),
     onMounted,
     onVisibilityChange,
     onTourActiveChange,
@@ -347,6 +387,11 @@ export function ByteCompanion(props: ByteCompanionProps) {
     getPersistedHidden,
     isQuietRoute,
   });
+  const dockBottomOffsets = useMemo(
+    () => resolveDockBottomOffsets(dockOffsetBottom),
+    [dockOffsetBottom]
+  );
+  const rootRef = useRef<HTMLDivElement | null>(null);
   propsRef.current = {
     name,
     pathname,
@@ -367,6 +412,8 @@ export function ByteCompanion(props: ByteCompanionProps) {
     hasConveyor,
     dockPosition,
     dockMode,
+    autoDetectLedges,
+    dockBottomOffsets,
     onMounted,
     onVisibilityChange,
     onTourActiveChange,
@@ -375,6 +422,17 @@ export function ByteCompanion(props: ByteCompanionProps) {
     getPersistedHidden,
     isQuietRoute,
   };
+
+  const computeSleepPerch = useCallback((vw: number, vh: number) => {
+    const p = propsRef.current;
+    const isMobile = vw < 640;
+    const isCompact =
+      p.dockMode === "compact" || (p.dockMode === "auto" && isMobile);
+    const bottomPx = isMobile
+      ? p.dockBottomOffsets.mobile
+      : p.dockBottomOffsets.desktop;
+    return getSleepPerch(vw, vh, isCompact, p.dockPosition, bottomPx);
+  }, []);
 
   const notifyMounted = useCallback(() => {
     const p = propsRef.current;
@@ -727,12 +785,160 @@ export function ByteCompanion(props: ByteCompanionProps) {
   });
 
   const refreshCardCache = useCallback(() => {
-    if (typeof document === "undefined") return;
+    if (typeof document === "undefined" || typeof window === "undefined") return;
     const p = propsRef.current;
     lastCacheRefreshRef.current = performance.now();
-    cachedCardElementsRef.current = Array.from(
+
+    const styleCache = new Map<Element, CSSStyleDeclaration>();
+    const getStyle = (node: Element) => {
+      let cached = styleCache.get(node);
+      if (!cached) {
+        cached = window.getComputedStyle(node);
+        styleCache.set(node, cached);
+      }
+      return cached;
+    };
+
+    const rootEl = rootRef.current;
+    const tier1 = Array.from(
       document.querySelectorAll(p.effectivePlatformSelector)
-    ).filter((el) => isValidLedgeElement(el, p.effectiveExcludeSelector));
+    ).filter(
+      (el) =>
+        (!rootEl || !rootEl.contains(el)) &&
+        isValidLedgeElement(el, p.effectiveExcludeSelector)
+    );
+
+    const nonFooterTier1 = tier1.filter((el) => el.tagName !== "FOOTER").length;
+    if (!p.autoDetectLedges || nonFooterTier1 >= 2) {
+      cachedCardElementsRef.current = tier1;
+      return;
+    }
+
+    const combined: Element[] = [...tier1];
+    const seen = new Set<Element>(tier1);
+    const tier1NonFooter = tier1.filter((el) => el.tagName !== "FOOTER");
+
+    const addCandidate = (el: Element, allowCardLinks: boolean) => {
+      if (seen.has(el)) return false;
+      if (rootEl && rootEl.contains(el)) return false;
+      if (tier1NonFooter.some((t1) => t1.contains(el))) return false;
+      if (
+        !isValidLedgeElement(el, p.effectiveExcludeSelector, {
+          allowCardLinks,
+        })
+      ) {
+        return false;
+      }
+      if (!isExplicitLedge(el) && isLikelyFixedOrSticky(el, getStyle, document.body)) {
+        return false;
+      }
+      seen.add(el);
+      combined.push(el);
+      return true;
+    };
+
+    // Tier 2: Semantic fallback when explicit selectors find fewer than 2 non-footer ledges
+    const vwTier2 = window.innerWidth;
+    const minWidthTier2 = vwTier2 < 640 ? 110 : 140;
+    const semanticEls = document.querySelectorAll(DEFAULT_SEMANTIC_PLATFORM_SELECTOR);
+    for (const el of Array.from(semanticEls)) {
+      const r = el.getBoundingClientRect();
+      if (r.width < minWidthTier2 || r.height < 22) continue;
+      if (isElementClippedOrHidden(el, r, getStyle, document.body)) continue;
+      addCandidate(el, false);
+    }
+
+    const nonFooterAfterTier2 = combined.filter((el) => el.tagName !== "FOOTER").length;
+    if (nonFooterAfterTier2 < 2) {
+      // Tier 3: Bounded visual-card scan inside main (or body), capped for performance
+      const scanRoot = document.querySelector("main") || document.body;
+      const vw = window.innerWidth;
+      const minWidth = vw < 640 ? 110 : 140;
+      const skipTags = new Set([
+        "SCRIPT",
+        "STYLE",
+        "SVG",
+        "PATH",
+        "NOSCRIPT",
+        "IFRAME",
+        "HEADER",
+        "NAV",
+        "FOOTER",
+        "INPUT",
+        "TEXTAREA",
+        "SELECT",
+        "LABEL",
+        "BUTTON",
+        "VIDEO",
+        "AUDIO",
+        "CANVAS",
+      ]);
+
+      const queue: Array<{ el: Element; depth: number; parentBg: string }> = [];
+      const rootStyle = getStyle(scanRoot);
+      const rootBg = rootStyle.backgroundColor || "transparent";
+      for (const child of Array.from(scanRoot.children)) {
+        queue.push({ el: child, depth: 1, parentBg: rootBg });
+      }
+
+      let scanned = 0;
+      const MAX_NODES = 600;
+      const MAX_DEPTH = 6;
+      while (queue.length > 0 && scanned < MAX_NODES) {
+        const item = queue.shift()!;
+        const { el, depth, parentBg } = item;
+        scanned += 1;
+        if (rootEl && rootEl.contains(el)) continue;
+        if (skipTags.has(el.tagName)) continue;
+        if (
+          el.matches?.("[data-no-byte], [role='dialog'], [aria-hidden='true']")
+        ) {
+          continue;
+        }
+
+        const r = el.getBoundingClientRect();
+        if (r.width < minWidth || r.height < 40) continue;
+
+        const st = getStyle(el);
+        const display = (st.display || "").toLowerCase();
+        const visibility = (st.visibility || "").toLowerCase();
+        const opacity = st.opacity ? parseFloat(st.opacity) : 1;
+        if (display === "none" || visibility === "hidden" || opacity === 0) continue;
+        if ((st.pointerEvents || "").toLowerCase() === "none") continue;
+
+        const pos = (st.position || "").toLowerCase();
+        if (pos === "fixed" || pos === "sticky") continue;
+
+        const isCardLink = el.tagName === "A" && r.width >= 120 && r.height >= 48;
+        const canAcceptTag = el.tagName !== "A" || isCardLink;
+        const nextBg =
+          st.backgroundColor &&
+          !/^(?:transparent|rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\))$/i.test(
+            st.backgroundColor.trim()
+          )
+            ? st.backgroundColor
+            : parentBg;
+
+        let matchedCard = false;
+        if (
+          canAcceptTag &&
+          r.width <= vw * 0.96 &&
+          hasCardVisualStyle(st, parentBg) &&
+          !isElementClippedOrHidden(el, r, getStyle, document.body)
+        ) {
+          matchedCard = addCandidate(el, isCardLink);
+        }
+
+        // Skip descending into accepted compact cards, but descend into wide layout containers
+        if (depth < MAX_DEPTH && (!matchedCard || r.width > vw * 0.85)) {
+          for (const child of Array.from(el.children)) {
+            queue.push({ el: child, depth: depth + 1, parentBg: nextBg });
+          }
+        }
+      }
+    }
+
+    cachedCardElementsRef.current = combined;
   }, []);
 
   const getVisiblePlatforms = useCallback((): PlatformInfo[] => {
@@ -753,10 +959,21 @@ export function ByteCompanion(props: ByteCompanionProps) {
     const padX = isMobile ? 16 : 22;
     const screenEdgePad = isMobile ? 28 : 24;
 
+    const styleCache = new Map<Element, CSSStyleDeclaration>();
+    const getStyle = (node: Element) => {
+      let cached = styleCache.get(node);
+      if (!cached) {
+        cached = window.getComputedStyle(node);
+        styleCache.set(node, cached);
+      }
+      return cached;
+    };
+
     const collectInWindow = (topMin: number, topMax: number): PlatformInfo[] => {
       const list: PlatformInfo[] = [];
       for (const el of cachedCardElementsRef.current) {
         if (!el.isConnected) continue;
+        const explicit = isExplicitLedge(el);
         const perchCfg = propsRef.current.landingPerch;
         const isDesktopSkip =
           Boolean(perchCfg?.desktopSkipSelector) &&
@@ -764,6 +981,11 @@ export function ByteCompanion(props: ByteCompanionProps) {
         if (vw >= 1024 && isDesktopSkip) continue;
         const r = el.getBoundingClientRect();
         if (r.width < minWidth || r.height < 22 || r.right <= 32 || r.left >= vw - 32) continue;
+
+        if (!explicit) {
+          if (isLikelyFixedOrSticky(el, getStyle, document.body)) continue;
+          if (isElementClippedOrHidden(el, r, getStyle, document.body)) continue;
+        }
 
         let left = Math.max(screenEdgePad, r.left + padX);
         const isTabletAdjust =
@@ -800,18 +1022,32 @@ export function ByteCompanion(props: ByteCompanionProps) {
 
     rawCandidates.sort((a, b) => a.top - b.top);
 
-    // Deduplicate ledges that sit at nearly the same Y and overlap horizontally
+    // Deduplicate ledges that sit at nearly the same Y and overlap horizontally;
+    // prefer inner auto-detected cards over slightly taller non-explicit wrapper containers.
     const deduped: PlatformInfo[] = [];
     for (const cand of rawCandidates) {
-      const duplicate = deduped.some(
-        (existing) =>
-          Math.abs(existing.top - cand.top) < 18 &&
-          Math.min(existing.right, cand.right) -
-            Math.max(existing.left, cand.left) >
-            30
-      );
-      if (!duplicate) {
+      const dupIdx = deduped.findIndex((existing) => {
+        const horizOverlap =
+          Math.min(existing.right, cand.right) - Math.max(existing.left, cand.left);
+        if (horizOverlap <= 30) return false;
+        const dy = Math.abs(existing.top - cand.top);
+        if (dy < 18) return true;
+        if (
+          dy < 40 &&
+          !isExplicitLedge(existing.element) &&
+          existing.element.contains(cand.element)
+        ) {
+          return true;
+        }
+        return false;
+      });
+      if (dupIdx === -1) {
         deduped.push(cand);
+      } else if (
+        !isExplicitLedge(deduped[dupIdx].element) &&
+        deduped[dupIdx].element.contains(cand.element)
+      ) {
+        deduped[dupIdx] = cand;
       }
     }
 
@@ -917,10 +1153,7 @@ export function ByteCompanion(props: ByteCompanionProps) {
         s.skidVx = 0;
         const vh = typeof window !== "undefined" ? window.innerHeight : 800;
         const vw = typeof window !== "undefined" ? window.innerWidth : 1200;
-        const p = propsRef.current;
-        const isCompact =
-          p.dockMode === "compact" || (p.dockMode === "auto" && vw < 640);
-        const perch = getSleepPerch(vw, vh, isCompact, p.dockPosition);
+        const perch = computeSleepPerch(vw, vh);
         s.x = perch.x;
         s.y = perch.y;
         s.ledgeY = perch.y;
@@ -947,7 +1180,8 @@ export function ByteCompanion(props: ByteCompanionProps) {
         ensureRafRef.current?.();
       }
     }
-  }, [pathname, syncDiscreteUi]);
+    refreshCardCache();
+  }, [pathname, syncDiscreteUi, computeSleepPerch, refreshCardCache]);
 
   useEffect(() => {
     setMounted(true);
@@ -993,7 +1227,7 @@ export function ByteCompanion(props: ByteCompanionProps) {
       if (shouldStartQuiet) {
         s.focusSleep = true;
         s.action = "sleep";
-        const perch = getSleepPerch(vw, vh);
+        const perch = computeSleepPerch(vw, vh);
         s.x = perch.x;
         s.y = perch.y;
         s.ledgeY = perch.y;
@@ -1182,12 +1416,8 @@ export function ByteCompanion(props: ByteCompanionProps) {
     s.throwSpeed = 0;
     s.tiltDeg = 0;
     s.jetPuffs = [];
-    // Rest peacefully right on top of the bottom-left control pill, completely still
-    const vw = window.innerWidth;
-    const p = propsRef.current;
-    const isCompact =
-      p.dockMode === "compact" || (p.dockMode === "auto" && vw < 640);
-    const perch = getSleepPerch(vw, vh, isCompact, p.dockPosition);
+    // Rest peacefully right on top of the dock button/pill, completely still
+    const perch = computeSleepPerch(window.innerWidth, vh);
     s.x = perch.x;
     s.y = perch.y;
     s.ledgeY = perch.y;
@@ -1196,7 +1426,7 @@ export function ByteCompanion(props: ByteCompanionProps) {
     s.bubbleTimer = 2.2;
     syncDiscreteUi();
     ensureRafRef.current?.();
-  }, [syncDiscreteUi]);
+  }, [syncDiscreteUi, computeSleepPerch]);
 
   const markByteExplicitlyAwake = useCallback(() => {
     manualSleepRef.current = false;
@@ -3012,14 +3242,36 @@ export function ByteCompanion(props: ByteCompanionProps) {
       if (
         !marqueeEl &&
         target.closest(
-          `button, a, input, textarea, select, label, summary, [role='button'], [role='tab'], [role='slider'], nav, ${p.effectiveExcludeSelector}`
+          `button, a, input, textarea, select, label, summary, video, audio, canvas, [contenteditable='true'], [role='button'], [role='tab'], [role='slider'], nav, ${p.effectiveExcludeSelector}`
         )
       ) {
         return;
       }
 
-      const ledgeEl = marqueeEl || target.closest(p.effectivePlatformSelector);
-      if (!ledgeEl || !isValidLedgeElement(ledgeEl, p.effectiveExcludeSelector)) {
+      let ledgeEl: Element | null =
+        marqueeEl || target.closest(p.effectivePlatformSelector);
+      if (!ledgeEl && p.autoDetectLedges) {
+        let bestDepth = -1;
+        for (const cand of cachedCardElementsRef.current) {
+          if (!cand.isConnected || !cand.contains(target)) continue;
+          let depth = 0;
+          let cur: Element | null = cand;
+          while (cur) {
+            depth += 1;
+            cur = cur.parentElement;
+          }
+          if (depth > bestDepth) {
+            bestDepth = depth;
+            ledgeEl = cand;
+          }
+        }
+      }
+      if (
+        !ledgeEl ||
+        !isValidLedgeElement(ledgeEl, p.effectiveExcludeSelector, {
+          allowCardLinks: false,
+        })
+      ) {
         return;
       }
 
@@ -4112,7 +4364,7 @@ export function ByteCompanion(props: ByteCompanionProps) {
         s.vy = 0;
         s.skidVx = 0;
         s.tiltDeg = 0;
-        const perch = getSleepPerch(window.innerWidth, vh);
+        const perch = computeSleepPerch(window.innerWidth, vh);
         s.x = perch.x;
         s.y = perch.y;
         s.ledgeY = perch.y;
@@ -6144,6 +6396,28 @@ export function ByteCompanion(props: ByteCompanionProps) {
       attributeFilter: ["style"],
     });
 
+    let domRefreshTimer = 0;
+    const domObserver =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver((records) => {
+            const rootEl = rootRef.current;
+            const hasExternal = records.some(
+              (rec) => !rootEl || !rootEl.contains(rec.target)
+            );
+            if (!hasExternal) return;
+            if (domRefreshTimer) window.clearTimeout(domRefreshTimer);
+            domRefreshTimer = window.setTimeout(() => {
+              domRefreshTimer = 0;
+              refreshCardCache();
+              ensureRafRef.current?.();
+            }, 250);
+          })
+        : null;
+    domObserver?.observe(document.body, {
+      childList: true,
+      subtree: true,
+    });
+
     const onVisibilityChange = () => {
       if (document.hidden) {
         if (rafId) {
@@ -6171,7 +6445,9 @@ export function ByteCompanion(props: ByteCompanionProps) {
       invalidateRectCacheRef.current = null;
       flyToElementRef.current = null;
       if (rafId) cancelAnimationFrame(rafId);
+      if (domRefreshTimer) window.clearTimeout(domRefreshTimer);
       bodyLockObserver?.disconnect();
+      domObserver?.disconnect();
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", releasePointerAndDrop);
@@ -6190,6 +6466,7 @@ export function ByteCompanion(props: ByteCompanionProps) {
   }, [
     mounted,
     enabled,
+    computeSleepPerch,
     getVisiblePlatforms,
     markByteExplicitlyAwake,
     refreshCardCache,
@@ -6225,8 +6502,18 @@ export function ByteCompanion(props: ByteCompanionProps) {
   }`;
   const posClass = dockPosition === "bottom-right" ? "bc-pos-right" : "bc-pos-left";
 
-  return (
-    <div className={className}>
+  const rootStyle = {
+    "--bc-dock-bottom": `${dockBottomOffsets.mobile}px`,
+    "--bc-dock-bottom-desktop": `${dockBottomOffsets.desktop}px`,
+  } as React.CSSProperties;
+
+  const tree = (
+    <div
+      ref={rootRef}
+      className={className}
+      data-bc-theme={theme === "auto" ? undefined : theme}
+      style={rootStyle}
+    >
       {enabled && (
         <div
           style={{
@@ -7816,15 +8103,9 @@ export function ByteCompanion(props: ByteCompanionProps) {
                   refreshCardCache();
                   const s = simRef.current;
                   if (!s.currentEl) {
-                    const vw = window.innerWidth;
-                    const p = propsRef.current;
-                    const isCompact =
-                      p.dockMode === "compact" || (p.dockMode === "auto" && vw < 640);
-                    const perch = getSleepPerch(
-                      vw,
-                      window.innerHeight,
-                      isCompact,
-                      p.dockPosition
+                    const perch = computeSleepPerch(
+                      window.innerWidth,
+                      window.innerHeight
                     );
                     s.x = perch.x;
                     s.y = perch.y;
@@ -7862,6 +8143,10 @@ export function ByteCompanion(props: ByteCompanionProps) {
       </div>
     </div>
   );
+
+  return portal && typeof document !== "undefined"
+    ? createPortal(tree, document.body)
+    : tree;
 }
 
 export default ByteCompanion;

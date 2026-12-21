@@ -4,6 +4,10 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   buildEffectivePlatformSelector,
+  hasCardVisualStyle,
+  isElementClippedOrHidden,
+  isExplicitLedge,
+  isLikelyFixedOrSticky,
   isValidLedgeElement,
   parseByteAction,
   resolvePlatformContext,
@@ -16,10 +20,13 @@ function makeEl({
   text = "",
   sectionId = "",
   parent = null,
+  rect = null,
 } = {}) {
   const el = {
     tagName: tag.toUpperCase(),
     textContent: text,
+    parentElement: parent,
+    getBoundingClientRect: () => rect || { top: 0, bottom: 100, left: 0, right: 200, width: 200, height: 100 },
     classList: {
       contains: (cls) => classes.includes(cls),
     },
@@ -29,6 +36,7 @@ function makeEl({
       const parts = sel.split(",").map((s) => s.trim()).filter(Boolean);
       return parts.some((p) => {
         if (p === ".surface-card") return classes.includes("surface-card");
+        if (p === "article") return el.tagName === "ARTICLE";
         if (p === "a") return el.tagName === "A";
         if (p === "button") return el.tagName === "BUTTON";
         if (p === "input") return el.tagName === "INPUT";
@@ -229,3 +237,95 @@ test("zero personal or portfolio-specific strings leak into src/", () => {
     );
   }
 });
+
+test("isExplicitLedge detects explicit attributes and .surface-card", () => {
+  assert.equal(isExplicitLedge(makeEl({ classes: ["surface-card"] })), true);
+  assert.equal(isExplicitLedge(makeEl({ attrs: { "data-byte-ledge": "true" } })), true);
+  assert.equal(isExplicitLedge(makeEl({ attrs: { "data-byte-say": "Hi" } })), true);
+  assert.equal(isExplicitLedge(makeEl({ attrs: { "data-byte-context": "docs" } })), true);
+  assert.equal(isExplicitLedge(makeEl({ tag: "article" })), false);
+});
+
+test("hasCardVisualStyle detects borders, shadows, and distinct backgrounds", () => {
+  assert.equal(
+    hasCardVisualStyle({ borderTopWidth: "1px", borderTopStyle: "solid", borderTopColor: "rgb(200, 200, 200)" }, "rgb(255, 255, 255)"),
+    true
+  );
+  assert.equal(
+    hasCardVisualStyle({ borderTopWidth: "1px", borderTopStyle: "solid", borderTopColor: "rgba(0, 0, 0, 0)" }, "rgb(255, 255, 255)"),
+    false
+  );
+  assert.equal(
+    hasCardVisualStyle({ boxShadow: "0 4px 12px rgba(0, 0, 0, 0.1)" }, "rgb(255, 255, 255)"),
+    true
+  );
+  assert.equal(
+    hasCardVisualStyle({ backgroundColor: "rgb(245, 245, 245)" }, "rgb(255, 255, 255)"),
+    true
+  );
+  assert.equal(
+    hasCardVisualStyle({ backgroundColor: "rgb(255, 255, 255)", boxShadow: "none", borderTopWidth: "0px" }, "rgb(255, 255, 255)"),
+    false
+  );
+});
+
+test("isLikelyFixedOrSticky detects fixed/sticky nodes and ancestors", () => {
+  const stickyParent = makeEl();
+  const child = makeEl({ parent: stickyParent });
+  const styles = new Map([
+    [stickyParent, { position: "sticky" }],
+    [child, { position: "static" }],
+  ]);
+  assert.equal(isLikelyFixedOrSticky(child, (el) => styles.get(el) || {}), true);
+
+  const staticParent = makeEl();
+  const staticChild = makeEl({ parent: staticParent });
+  const staticStyles = new Map([
+    [staticParent, { position: "relative" }],
+    [staticChild, { position: "static" }],
+  ]);
+  assert.equal(isLikelyFixedOrSticky(staticChild, (el) => staticStyles.get(el) || {}), false);
+});
+
+test("isElementClippedOrHidden rejects hidden, transparent, aria-hidden, and top-clipped nodes", () => {
+  const hiddenEl = makeEl();
+  assert.equal(
+    isElementClippedOrHidden(hiddenEl, hiddenEl.getBoundingClientRect(), () => ({ display: "none" })),
+    true
+  );
+  assert.equal(
+    isElementClippedOrHidden(hiddenEl, hiddenEl.getBoundingClientRect(), () => ({ visibility: "hidden" })),
+    true
+  );
+  assert.equal(
+    isElementClippedOrHidden(hiddenEl, hiddenEl.getBoundingClientRect(), () => ({ opacity: "0" })),
+    true
+  );
+  const ariaEl = makeEl({ attrs: { "aria-hidden": "true" } });
+  assert.equal(
+    isElementClippedOrHidden(ariaEl, ariaEl.getBoundingClientRect(), () => ({})),
+    true
+  );
+
+  const clipParent = makeEl({ rect: { top: 200, bottom: 400, left: 0, right: 300, width: 300, height: 200 } });
+  const clippedChild = makeEl({
+    parent: clipParent,
+    rect: { top: 100, bottom: 260, left: 0, right: 200, width: 200, height: 160 },
+  });
+  const clipStyles = new Map([
+    [clipParent, { overflowY: "hidden" }],
+    [clippedChild, {}],
+  ]);
+  assert.equal(
+    isElementClippedOrHidden(clippedChild, clippedChild.getBoundingClientRect(), (el) => clipStyles.get(el) || {}),
+    true
+  );
+});
+
+test("isValidLedgeElement handles card links only when explicit or allowCardLinks is true", () => {
+  const plainLink = makeEl({ tag: "a" });
+  assert.equal(isValidLedgeElement(plainLink), false);
+  assert.equal(isValidLedgeElement(plainLink, undefined, { allowCardLinks: true }), true);
+  assert.equal(isValidLedgeElement(makeEl({ tag: "a", attrs: { "data-byte-ledge": "true" } })), true);
+});
+

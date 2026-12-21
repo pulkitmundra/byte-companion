@@ -44,13 +44,127 @@ export function parseByteAction(raw?: string | null): ByteAction | undefined {
   return VALID_ACTIONS.has(normalized) ? normalized : undefined;
 }
 
+export interface ValidLedgeOptions {
+  allowCardLinks?: boolean;
+}
+
+export interface StyleLike {
+  display?: string;
+  visibility?: string;
+  opacity?: string;
+  position?: string;
+  overflowY?: string;
+  overflow?: string;
+  borderTopWidth?: string;
+  borderTopStyle?: string;
+  borderTopColor?: string;
+  boxShadow?: string;
+  backgroundColor?: string;
+}
+
+export interface RectLike {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  width: number;
+  height: number;
+}
+
+const TRANSPARENT_COLOR_RE = /^(?:transparent|rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\))$/i;
+
+function isNonTransparentColor(color?: string): boolean {
+  if (!color) return false;
+  const trimmed = color.trim();
+  if (!trimmed) return false;
+  return !TRANSPARENT_COLOR_RE.test(trimmed);
+}
+
+export function isExplicitLedge(el: Element): boolean {
+  return Boolean(
+    el.matches?.("[data-byte-ledge], [data-byte-say], [data-byte-context], .surface-card")
+  );
+}
+
+export function hasCardVisualStyle(style: StyleLike, parentBackgroundColor?: string): boolean {
+  const borderWidth = parseFloat(style.borderTopWidth || "0");
+  const borderStyle = (style.borderTopStyle || "").toLowerCase();
+  if (
+    borderWidth >= 1 &&
+    borderStyle !== "none" &&
+    borderStyle !== "hidden" &&
+    isNonTransparentColor(style.borderTopColor)
+  ) {
+    return true;
+  }
+
+  const shadow = (style.boxShadow || "").trim().toLowerCase();
+  if (shadow && shadow !== "none") {
+    return true;
+  }
+
+  const bg = (style.backgroundColor || "").trim();
+  const parentBg = (parentBackgroundColor || "").trim();
+  if (isNonTransparentColor(bg) && bg.toLowerCase() !== parentBg.toLowerCase()) {
+    return true;
+  }
+
+  return false;
+}
+
+export function isLikelyFixedOrSticky(
+  el: Element,
+  getStyle: (node: Element) => StyleLike,
+  stopAt?: Element | null
+): boolean {
+  let cur: Element | null = el;
+  while (cur && cur !== stopAt) {
+    const pos = (getStyle(cur).position || "").toLowerCase();
+    if (pos === "fixed" || pos === "sticky") return true;
+    cur = cur.parentElement ?? null;
+  }
+  return false;
+}
+
+export function isElementClippedOrHidden(
+  el: Element,
+  rect: RectLike,
+  getStyle: (node: Element) => StyleLike,
+  stopAt?: Element | null
+): boolean {
+  if (el.getAttribute?.("aria-hidden") === "true") return true;
+  let cur: Element | null = el;
+  while (cur && cur !== stopAt) {
+    if (cur.getAttribute?.("aria-hidden") === "true") return true;
+    const st = getStyle(cur);
+    const display = (st.display || "").toLowerCase();
+    const visibility = (st.visibility || "").toLowerCase();
+    const opacity = st.opacity !== undefined && st.opacity !== "" ? parseFloat(st.opacity) : 1;
+    if (display === "none" || visibility === "hidden" || visibility === "collapse" || opacity === 0) {
+      return true;
+    }
+    if (cur !== el) {
+      const ovY = (st.overflowY || st.overflow || "").toLowerCase();
+      if (ovY === "hidden" || ovY === "clip") {
+        const cr = cur.getBoundingClientRect?.();
+        if (cr && (rect.top < cr.top - 2 || rect.top > cr.bottom + 2)) {
+          return true;
+        }
+      }
+    }
+    cur = cur.parentElement ?? null;
+  }
+  return false;
+}
+
 export function isValidLedgeElement(
   el: Element,
-  excludeSelector: string = DEFAULT_EXCLUDE_SELECTOR
+  excludeSelector: string = DEFAULT_EXCLUDE_SELECTOR,
+  options?: ValidLedgeOptions
 ): boolean {
   if (excludeSelector && el.closest(excludeSelector)) return false;
   if (el.matches("input, textarea, select, label")) return false;
-  if (el.matches("a") && !el.classList.contains("surface-card")) return false;
+  if (el.matches("a") && !isExplicitLedge(el) && !options?.allowCardLinks) return false;
   if (
     el.matches("button") &&
     !el.matches('[role="tab"].surface-card, [data-byte-ledge], [data-byte-say], [data-byte-context]')
@@ -129,7 +243,7 @@ export function resolvePlatformContext(
   // Layer 2b: Ordered declarative rules (selector -> sectionId -> textIncludes -> pathnamePrefix)
   const sectionEl = el.closest?.("section[id]") ?? null;
   const sectionId = sectionEl?.getAttribute?.("id") || "";
-  const cardEl = el.closest?.(".surface-card") ?? el;
+  const cardEl = el.closest?.(".surface-card, article, [data-byte-context]") ?? el;
   const cardText = (cardEl.textContent || "").toLowerCase();
 
   for (const rule of rules) {

@@ -35,12 +35,17 @@ export {
   DEFAULT_EXCLUDE_SELECTOR,
   DEFAULT_FALLBACK_RULE,
   DEFAULT_PLATFORM_SELECTOR,
+  DEFAULT_SEMANTIC_PLATFORM_SELECTOR,
   DEFAULT_SYSTEM_MESSAGES,
   mergeSystemMessages,
 } from "./defaults";
 
 export {
   buildEffectivePlatformSelector,
+  hasCardVisualStyle,
+  isElementClippedOrHidden,
+  isExplicitLedge,
+  isLikelyFixedOrSticky,
   isValidLedgeElement,
   parseByteAction,
   resolvePlatformContext,
