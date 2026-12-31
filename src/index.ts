@@ -7,6 +7,8 @@ export type {
   ByteContextMatch,
   ByteContextResolution,
   ByteContextRule,
+  ByteControlCommand,
+  ByteControlDetail,
   ByteConveyorState,
   ByteEventNames,
   ByteGuideConfig,
@@ -54,6 +56,7 @@ export {
 export {
   DEFAULT_EVENT_NAMES,
   DEFAULT_STORAGE_KEYS,
+  emitByteControl,
   emitByteMounted,
   emitByteReaction,
   emitByteTranslucency,
@@ -64,6 +67,13 @@ export {
   resolveEventNames,
   resolveStorageKeys,
 } from "./events";
+
+export {
+  useByte,
+  type UseByteOptions,
+  type UseByteReturn,
+  type UseByteSayOptions,
+} from "./useByte";
 
 export {
   BYTE_SOUND_MUTED_STORAGE_KEY,

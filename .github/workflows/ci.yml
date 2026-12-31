@@ -18,4 +18,15 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+      - run: npx --yes publint
+      - run: npx --yes @arethetypeswrong/cli --pack . --profile node16 --exclude-entrypoints ./styles.css
       - run: npm pack --dry-run
+      - name: Build minimal-vite example
+        working-directory: examples/minimal-vite
+        run: npm ci && npm run build
+      - name: Run deterministic Playwright smoke & packed-tarball consumer suite
+        run: |
+          npm install --no-save playwright@1.66.1
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+          npm run test:tarball

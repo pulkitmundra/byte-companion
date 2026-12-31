@@ -59,6 +59,12 @@ export interface ByteVisibilityDetail {
   enabled: boolean;
 }
 
+export type ByteControlCommand = "sleep" | "wake" | "hide" | "show" | "trick";
+
+export interface ByteControlDetail {
+  command: ByteControlCommand;
+}
+
 export interface ByteConveyorState {
   element: HTMLElement | null;
   /** Instantaneous belt velocity in screen px/s (negative = left, positive = right) */
@@ -76,6 +82,7 @@ export interface ByteEventNames {
   reaction: string;
   translucency: string;
   visibility: string;
+  control: string;
   introDone: string;
   mounted: string;
   portraitDip: string;
@@ -310,6 +317,10 @@ export interface ByteCompanionProps {
   autoDetectLedges?: boolean;
   /** Theme override for the dock, popovers, and bubbles when host OS color scheme differs from site design (default: "auto") */
   theme?: "auto" | "light" | "dark";
+  /** Brand accent color override (any valid CSS color, e.g. "#ec4899" or "oklch(...)") */
+  accentColor?: string;
+  /** Mascot sprite scale factor, clamped to 0.5..2.0 (default: 1) */
+  scale?: number;
   /** Extra bottom clearance (in px) for the dock, popover, tour HUD, and sleep perch */
   dockOffsetBottom?: number | { mobile?: number; desktop?: number };
   /** Portal Byte's stage and dock into document.body to escape ancestor transform/stacking traps (default: false) */

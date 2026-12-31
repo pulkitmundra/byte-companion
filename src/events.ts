@@ -1,4 +1,6 @@
 import type {
+  ByteControlCommand,
+  ByteControlDetail,
   ByteEventNames,
   ByteReactionDetail,
   ByteStorageKeys,
@@ -10,6 +12,7 @@ export const DEFAULT_EVENT_NAMES: ByteEventNames = {
   reaction: "byte-companion:reaction",
   translucency: "byte-companion:translucency",
   visibility: "byte-companion:visibility",
+  control: "byte-companion:control",
   introDone: "byte-companion:intro-done",
   mounted: "byte-companion:mounted",
   portraitDip: "byte-companion:portrait-dip",
@@ -90,6 +93,16 @@ export function emitByteVisibility(
   if (typeof window === "undefined") return;
   window.dispatchEvent(
     new CustomEvent<ByteVisibilityDetail>(eventName, { detail: { enabled } })
+  );
+}
+
+export function emitByteControl(
+  command: ByteControlCommand,
+  eventName: string = DEFAULT_EVENT_NAMES.control
+): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent<ByteControlDetail>(eventName, { detail: { command } })
   );
 }
 

@@ -12,7 +12,7 @@ Byte walks across your cards and sections, rides scrolling conveyor belts, uses 
 
 [![byte-companion demo on pulkitmundra.com](https://raw.githubusercontent.com/pulkitmundra/byte-companion/master/assets/demo.gif)](https://raw.githubusercontent.com/pulkitmundra/byte-companion/master/assets/demo.mp4)
 
-*Click the preview for the smooth [1280x720 24 fps MP4](https://raw.githubusercontent.com/pulkitmundra/byte-companion/master/assets/demo.mp4), or try Byte live on [pulkitmundra.com/projects/byte-companion](https://pulkitmundra.com/projects/byte-companion).*
+*Click the preview for the smooth [1280x720 24 fps MP4](https://raw.githubusercontent.com/pulkitmundra/byte-companion/master/assets/demo.mp4), try Byte live on [pulkitmundra.com/projects/byte-companion](https://pulkitmundra.com/projects/byte-companion), or open the [StackBlitz playground](https://stackblitz.com/github/pulkitmundra/byte-companion/tree/master/examples/minimal-vite).*
 
 ## Features
 
@@ -39,7 +39,7 @@ Byte walks across your cards and sections, rides scrolling conveyor belts, uses 
 npm install byte-companion
 ```
 
-`lucide-react` is included in `dependencies` (peer dependencies: `react >= 18`, `react-dom >= 18`).
+Zero runtime dependencies (peer dependencies: `react >= 18`, `react-dom >= 18`).
 
 ## Quick Start (Zero Config)
 
@@ -299,6 +299,31 @@ byteSound.playTapTrick("backflip");
 const sfx = createByteSoundEngine({ mutedStorageKey: "other-widget:muted" });
 ```
 
+## Imperative Control (`useByte`) & Visual Props
+
+```tsx
+import { ByteCompanion, useByte } from "byte-companion";
+
+function CopyButton() {
+  const byte = useByte();
+  return (
+    <button
+      onClick={() => {
+        navigator.clipboard?.writeText("hello");
+        byte.say("Copied!", { action: "wave" });
+      }}
+    >
+      Copy
+    </button>
+  );
+}
+
+// Theme, brand accent color (any CSS color), and sprite scale (0.5 - 2.0):
+<ByteCompanion theme="dark" accentColor="#ec4899" scale={1.15} />;
+```
+
+`useByte()` returns `{ enabled, say, perform, react, trick, sleep, wake, hide, show, setMuted, toggleMute }`. `say()` / `perform()` speak while Byte is awake (call `wake()` first if sleeping); `wake()`, `show()`, and `trick()` also restore Byte from a hidden state.
+
 ## Notes & Gotchas
 
 - **SEO / Lighthouse:** Pass `skipOnBots={true}` or lazy-load `<ByteCompanion />` after the first user interaction (scroll/pointer/keydown) if you want zero initial JS cost on first paint.
@@ -314,4 +339,4 @@ If Byte made your site more fun, please consider starring the repo, [buying me a
 
 ## License
 
-[MIT](./LICENSE)
+[MIT](./LICENSE). Inline UI icons in `src/icons.tsx` are derived from [Lucide Icons](https://lucide.dev/) (ISC License).

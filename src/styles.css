@@ -263,6 +263,8 @@
   height: 52px;
   overflow: visible;
   display: block;
+  transform: scale(var(--bc-scale, 1));
+  transform-origin: 26px 50px;
 }
 
 .bc-bubble {
@@ -286,11 +288,11 @@
 }
 
 .bc-bubble-above {
-  bottom: 62px;
+  bottom: calc(50px * var(--bc-scale, 1) + 12px);
 }
 
 .bc-bubble-below {
-  top: 56px;
+  top: calc(50px * var(--bc-scale, 1) + 6px);
 }
 
 .bc-bubble-left {

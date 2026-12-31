@@ -1,5 +1,3 @@
-"use client";
-
 import { prefersReducedMotion } from "./utils";
 
 export const BYTE_SOUND_MUTED_STORAGE_KEY = "byte-companion:muted";

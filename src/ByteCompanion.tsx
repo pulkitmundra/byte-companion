@@ -14,10 +14,11 @@ import {
   X,
   Volume2,
   VolumeX,
-} from "lucide-react";
+} from "./icons";
 import type {
   ByteAction as CompanionAction,
   ByteCompanionProps,
+  ByteControlDetail,
   ByteConveyorState,
   ByteGuideLink,
   ByteLedgeEdge as LedgeEdge,
@@ -269,6 +270,8 @@ export function ByteCompanion(props: ByteCompanionProps) {
     dockMode = "compact",
     autoDetectLedges = true,
     theme = "auto",
+    accentColor,
+    scale = 1,
     dockOffsetBottom,
     portal = false,
     showAttribution = true,
@@ -1600,6 +1603,51 @@ export function ByteCompanion(props: ByteCompanionProps) {
     syncDiscreteUi();
     ensureRafRef.current?.();
   }, [syncDiscreteUi, wakeUpByte]);
+
+  const showByte = useCallback(() => {
+    persistByteHidden(false, propsRef.current.resolvedStorage.hidden);
+    if (typeof window !== "undefined") {
+      refreshCardCache();
+      const s = simRef.current;
+      if (!s.currentEl) {
+        const perch = computeSleepPerch(window.innerWidth, window.innerHeight);
+        s.x = perch.x;
+        s.y = perch.y;
+        s.ledgeY = perch.y;
+      }
+      notifyMounted();
+    }
+    pendingWakeRef.current = true;
+    setDockExpanded(false);
+    setEnabled(true);
+  }, [computeSleepPerch, notifyMounted, refreshCardCache]);
+
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const controlEvt = resolvedEvents.control;
+    const onControl = (evt: Event) => {
+      const detail = (evt as CustomEvent<ByteControlDetail>).detail;
+      if (!detail?.command) return;
+      if (detail.command === "hide") {
+        hideByte();
+      } else if (detail.command === "show") {
+        if (!enabledRef.current) showByte();
+      } else if (detail.command === "sleep") {
+        if (enabledRef.current) putByteToSleep();
+      } else if (detail.command === "wake") {
+        if (!enabledRef.current) showByte();
+        else wakeUpByte();
+      } else if (detail.command === "trick") {
+        if (!enabledRef.current) showByte();
+        else triggerInteractiveTrick();
+      }
+    };
+    window.addEventListener(controlEvt, onControl);
+    return () => window.removeEventListener(controlEvt, onControl);
+  }, [resolvedEvents.control, hideByte, showByte, putByteToSleep, wakeUpByte, triggerInteractiveTrick]);
 
   const speakWithByte = useCallback(
     (action: CompanionAction, bubbleText: string, duration = 3.2) => {
@@ -6502,9 +6550,22 @@ export function ByteCompanion(props: ByteCompanionProps) {
   }`;
   const posClass = dockPosition === "bottom-right" ? "bc-pos-right" : "bc-pos-left";
 
+  const clampedScale = Number.isFinite(scale) ? Math.max(0.5, Math.min(2, scale)) : 1;
+  const trimmedAccent = accentColor?.trim();
   const rootStyle = {
     "--bc-dock-bottom": `${dockBottomOffsets.mobile}px`,
     "--bc-dock-bottom-desktop": `${dockBottomOffsets.desktop}px`,
+    "--bc-scale": String(clampedScale),
+    ...(trimmedAccent
+      ? {
+          "--bc-accent": trimmedAccent,
+          "--bc-accent-hover": `color-mix(in srgb, ${trimmedAccent} 84%, white)`,
+          "--bc-accent-soft": `color-mix(in srgb, ${trimmedAccent} 14%, transparent)`,
+          "--bc-accent-soft-hover": `color-mix(in srgb, ${trimmedAccent} 22%, transparent)`,
+          "--bc-accent-border": `color-mix(in srgb, ${trimmedAccent} 46%, transparent)`,
+          "--bc-accent-text": trimmedAccent,
+        }
+      : {}),
   } as React.CSSProperties;
 
   const tree = (
@@ -8097,26 +8158,7 @@ export function ByteCompanion(props: ByteCompanionProps) {
           <>
             <button
               type="button"
-              onClick={() => {
-                persistByteHidden(false, propsRef.current.resolvedStorage.hidden);
-                if (typeof window !== "undefined") {
-                  refreshCardCache();
-                  const s = simRef.current;
-                  if (!s.currentEl) {
-                    const perch = computeSleepPerch(
-                      window.innerWidth,
-                      window.innerHeight
-                    );
-                    s.x = perch.x;
-                    s.y = perch.y;
-                    s.ledgeY = perch.y;
-                  }
-                  notifyMounted();
-                }
-                pendingWakeRef.current = true;
-                setDockExpanded(false);
-                setEnabled(true);
-              }}
+              onClick={showByte}
               className="bc-dock-btn"
               aria-label={`Wake ${name} companion`}
               title={`Wake up ${name} companion`}

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 - 2026-12-31
+
+### Added
+- **`useByte()` React hook & `emitByteControl()` (`src/useByte.ts`, `src/events.ts`, `src/ByteCompanion.tsx`):** One-line imperative control for `say`, `perform`, `react`, `trick`, `sleep`, `wake`, `hide`, `show`, `setMuted`, `toggleMute`, and reactive `enabled` state (works across hidden and sleeping states via the new `byte-companion:control` event).
+- **`accentColor` and `scale` props (`src/types.ts`, `src/styles.css`, `src/ByteCompanion.tsx`):** Pass any CSS color to `accentColor` to tint `--bc-accent*` tokens via `color-mix(in srgb, ...)`, and pass `scale` (`0.5` - `2.0`, default `1`) to resize Byte anchored at his feet with scaled speech bubble clearance.
+- **Packaging & E2E verification in CI (`.github/workflows/ci.yml`, `tests/e2e/smoke.mjs`):** Added `publint`, `@arethetypeswrong/cli` (`attw --pack .`), `examples/minimal-vite` build verification, and a Playwright Chromium smoke test.
+
+### Changed
+- **Zero runtime dependencies (`src/icons.tsx`, `src/ByteCompanion.tsx`, `package.json`, `registry/byte-companion.json`, `examples/minimal-vite/package.json`):** Replaced the 11 `lucide-react` UI icon imports with inline ISC-derived SVG components and removed the unbounded `lucide-react` runtime dependency.
+- **Strict ESM/CJS TypeScript exports (`package.json`):** Mapped `exports["."]` and `exports["./sound"]` to separate `*.d.ts` (`import`) and `*.d.cts` (`require`) type definitions for strict `NodeNext` / `node16` consumers.
+- **Removed `"use client"` from pure `sound` helper (`src/sound.ts`, `package.json`):** Eliminates Rollup/tsup ignored-directive warnings on `dist/sound.js` and `dist/sound.cjs`.
+
 ## 1.1.0 - 2026-12-21
 
 ### Added

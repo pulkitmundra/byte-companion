@@ -1,6 +1,6 @@
 {
   "name": "byte-companion",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Playful, physics-driven interactive SVG mascot companion for React and Next.js websites with ledge climbing, tricks, Web Audio SFX, guided tours, and data-attribute block messages.",
   "license": "MIT",
   "author": "Pulkit Mundra <https://pulkitmundra.com>",
@@ -40,14 +40,24 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./sound": {
-      "types": "./dist/sound.d.ts",
-      "import": "./dist/sound.js",
-      "require": "./dist/sound.cjs"
+      "import": {
+        "types": "./dist/sound.d.ts",
+        "default": "./dist/sound.js"
+      },
+      "require": {
+        "types": "./dist/sound.d.cts",
+        "default": "./dist/sound.cjs"
+      }
     },
     "./styles.css": "./dist/styles.css"
   },
@@ -66,17 +76,16 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsup && cp src/styles.css dist/styles.css && node -e \"const fs=require('fs');for(const f of['dist/index.js','dist/index.cjs','dist/sound.js','dist/sound.cjs']){const c=fs.readFileSync(f,'utf8');if(!c.startsWith('\\\"use client\\\";'))fs.writeFileSync(f,'\\\"use client\\\";\\n'+c);}\"",
+    "build": "tsup && cp src/styles.css dist/styles.css && node -e \"const fs=require('fs');for(const f of['dist/index.js','dist/index.cjs']){const c=fs.readFileSync(f,'utf8');if(!c.startsWith('\\\"use client\\\";'))fs.writeFileSync(f,'\\\"use client\\\";\\n'+c);}\"",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
+    "test:e2e": "node tests/e2e/smoke.mjs",
+    "test:tarball": "node tests/e2e/verify-tarball.mjs",
     "prepublishOnly": "npm run typecheck && npm run build && npm test"
   },
   "peerDependencies": {
     "react": ">=18",
     "react-dom": ">=18"
-  },
-  "dependencies": {
-    "lucide-react": ">=0.400.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

@@ -4,12 +4,22 @@
   "type": "registry:component",
   "title": "Byte Companion",
   "description": "Physics-driven interactive SVG mascot companion with ledge climbing, tricks, Web Audio SFX, guided tours, and data-attribute block messages.",
-  "dependencies": ["lucide-react"],
+  "dependencies": [],
   "files": [
     {
       "path": "src/ByteCompanion.tsx",
       "type": "registry:component",
       "target": "components/byte-companion/ByteCompanion.tsx"
+    },
+    {
+      "path": "src/icons.tsx",
+      "type": "registry:lib",
+      "target": "components/byte-companion/icons.tsx"
+    },
+    {
+      "path": "src/useByte.ts",
+      "type": "registry:hook",
+      "target": "components/byte-companion/useByte.ts"
     },
     {
       "path": "src/types.ts",

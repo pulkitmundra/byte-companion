@@ -11,5 +11,5 @@ export default defineConfig({
   clean: true,
   splitting: false,
   treeshake: true,
-  external: ["react", "react-dom", "lucide-react"],
+  external: ["react", "react-dom"],
 });
